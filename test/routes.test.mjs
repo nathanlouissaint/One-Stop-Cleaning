@@ -1,0 +1,9 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { pages, renderPage, sitemap } from '../lib/pages.mjs';
+import { business, services } from '../src/data.js';
+const home = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+test('all pages have unique metadata, canonical and sitemap entries', () => { const titles = new Set(); const descriptions = new Set(); for (const page of pages) { const html = renderPage(page, home); assert.match(html, /<h1\b/); assert.ok(html.includes(`href="${business.domain.replace(/\/$/, '')}${page.path}"`)); assert.ok(sitemap().includes(`<loc>${business.domain.replace(/\/$/, '')}${page.path}</loc>`)); assert.ok(!titles.has(page.title)); assert.ok(!descriptions.has(page.description)); titles.add(page.title); descriptions.add(page.description); } });
+test('navigation and services resolve to defined routes', () => { const known = new Set(pages.map(page => page.path)); for (const page of pages) { const html = renderPage(page, home); for (const [, path] of html.matchAll(/href="(\/(?!\/)[^"#?]*)"/g)) if (!path.startsWith('/src/')) assert.ok(known.has(path), `${page.path}: ${path}`); assert.match(html, /aria-controls="primary-navigation"/); assert.match(html, /<details class="nav-services">/); } for (const item of services) assert.ok(known.has(item.path)); });
+test('shared reviews, contacts and disabled form configuration are present', () => { const reviews = renderPage(pages.find(page => page.path === '/reviews'), home); assert.match(reviews, /Angelle Jurasin/); assert.equal((reviews.match(/Verified on Bark/g) || []).length, 2); const contact = renderPage(pages.find(page => page.path === '/contact'), home); assert.ok(contact.includes(`tel:${business.phone}`)); assert.ok(contact.includes(`mailto:${business.email}`)); assert.match(contact, /id="quote-form"/); assert.match(contact, /delivery is pending approval/); });

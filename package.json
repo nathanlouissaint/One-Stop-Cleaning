@@ -1,0 +1,19 @@
+{
+  "name": "one-stop-cleaning",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "build": "node scripts/build.mjs",
+    "lint": "node scripts/lint.mjs",
+    "typecheck": "node --check src/main.js",
+    "test": "node --test",
+    "qa:visual": "node scripts/visual-audit.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.65.2"
+  }
+}

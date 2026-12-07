@@ -1,0 +1,24 @@
+dist/
+node_modules/
+.DS_Store
+.env
+.env.*
+!.env.example
+
+# Local audit artifacts, browser profiles, and temporary files
+qa/
+playwright-report/
+test-results/
+.browser-cache/
+.cache/
+*.log
+*.tmp
+*.swp
+
+# Local credentials and unapproved photography
+.aws/
+credentials/
+*.pem
+*.key
+*.p12
+assets/provisional/

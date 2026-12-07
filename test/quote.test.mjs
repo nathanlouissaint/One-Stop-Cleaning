@@ -1,0 +1,12 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
+import { validateQuote, createLimiter, handleQuote } from '../lib/quote.mjs';
+const valid = { name: 'Test Person', email: 'test@example.com', phone: '+1 512 555 0100', property: 'Residential', service: 'Residential Cleaning', frequency: 'Recurring', details: '', website: '' };
+function request(body, extra = {}) { const stream = Readable.from([Buffer.from(body)]); Object.assign(stream, { method: 'POST', headers: { 'content-type': 'application/json' }, socket: { remoteAddress: '127.0.0.1' } }, extra); return stream; }
+function response() { return { writeHead(status) { this.status = status; }, end(body) { this.body = JSON.parse(body); } }; }
+test('validates required fields, options, email and limits', () => { assert.equal(validateQuote(valid), true); for (const change of [{ email: 'bad' }, { name: '' }, { service: 'other' }, { details: 'x'.repeat(4001) }, { phone: 'abc' }]) assert.equal(validateQuote({ ...valid, ...change }), false); });
+test('limits requests and expires windows', () => { let time = 0; const limiter = createLimiter({ limit: 2, windowMs: 10, now: () => time }); assert.equal(limiter('x'), true); assert.equal(limiter('x'), true); assert.equal(limiter('x'), false); time = 11; assert.equal(limiter('x'), true); });
+test('does not send without approval and rejects honeypot', async () => { let calls = 0; const send = async () => { calls++; return { ok: true }; }; const limiter = () => true; let res = response(); await handleQuote(request(JSON.stringify(valid)), res, { env: {}, limiter, send }); assert.equal(res.status, 503); res = response(); await handleQuote(request(JSON.stringify({ ...valid, website: 'spam' })), res, { env: {}, limiter, send }); assert.equal(res.status, 400); assert.equal(calls, 0); });
+test('reports success only after provider accepts and handles failures', async () => { const env = { QUOTE_SUBMISSIONS_ENABLED: 'true', RESEND_API_KEY: 'test', QUOTE_FROM_EMAIL: 'a@example.com', QUOTE_TO_EMAIL: 'b@example.com' }; for (const [ok, status] of [[true, 200], [false, 502]]) { const res = response(); await handleQuote(request(JSON.stringify(valid)), res, { env, limiter: () => true, send: async () => ({ ok }) }); assert.equal(res.status, status); } });
+test('rejects oversized requests', async () => { const res = response(); await handleQuote(request('x'.repeat(16385)), res, { env: {}, limiter: () => true }); assert.equal(res.status, 413); });

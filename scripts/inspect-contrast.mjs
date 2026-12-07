@@ -1,0 +1,10 @@
+import { chromium } from 'playwright';
+import AxeBuilder from '@axe-core/playwright';
+const browser = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const page = await context.newPage();
+await page.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle' });
+const result = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+for (const violation of result.violations) for (const node of violation.nodes) console.log(node.target.join(' '), node.failureSummary.split('\n').slice(1).join(' '));
+console.log('Images:', await page.locator('img').evaluateAll(images => images.map(img => ({ src: img.currentSrc, loaded: img.complete && img.naturalWidth > 0 }))));
+await browser.close();

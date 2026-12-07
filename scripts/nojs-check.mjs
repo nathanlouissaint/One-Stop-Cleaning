@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+const browser = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
+const context = await browser.newContext({ javaScriptEnabled: false });
+const page = await context.newPage(); await page.goto('http://127.0.0.1:4174/', { waitUntil: 'domcontentloaded' });
+assert.equal(await page.locator('#service-list article').count(), 4);
+assert.equal(await page.locator('#review-list article').count(), 4);
+assert.equal(await page.locator('#service-list a[href="/services/residential-cleaning"]').count(), 1);
+assert.match(await page.locator('#review-list').innerText(), /dependable, reliable, and thorough/);
+assert.ok(await page.locator('a[href="tel:+15129216812"]').count());
+console.log('JavaScript-disabled homepage content passed.');
+await browser.close();
