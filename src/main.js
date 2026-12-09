@@ -34,14 +34,14 @@ if (reviewList && !reviewList.children.length) reviews.forEach(review => {
   reviewList.append(article);
 });
 document.querySelectorAll('[data-review-direction]').forEach(button => button.addEventListener('click', () => { const card = reviewList.querySelector('.review'); reviewList.scrollBy({ left: Number(button.dataset.reviewDirection) * (card.offsetWidth + 16), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }));
-if (publicConfig.schedulingUrl && document.querySelector('#schedule-link')) { const link = document.querySelector('#schedule-link'); link.href = publicConfig.schedulingUrl; link.textContent = 'Book a Call ↗'; document.querySelector('#schedule-note').textContent = 'Open the scheduling provider to check availability.'; }
+if (document.querySelector('#cal-booking')) import('./scheduling.js').then(({ initScheduling }) => initScheduling(publicConfig, (event, id, verified) => track(event, { page: location.pathname }, id || event, verified))).catch(() => { const status = document.querySelector('#booking-status'); if (status) status.textContent = 'The calendar could not load. Please call or email us.'; });
 document.querySelectorAll('[data-phone]').forEach(link => { link.href = `tel:${business.phone}`; });
 document.querySelectorAll('[data-email]').forEach(link => { link.href = `mailto:${business.email}`; });
-let submissionCount = 0;
+let submissionCount = 0; let submitting = false;
 const form = document.querySelector('#quote-form');
 form?.querySelectorAll('input, select, textarea').forEach(field => { const error = field.parentElement.querySelector('.error'); if (error) { error.id = `${field.name}-error`; field.setAttribute('aria-describedby', error.id); } });
 form?.addEventListener('submit', async event => {
-  event.preventDefault(); let valid = true;
+  event.preventDefault(); if (submitting) return; let valid = true; document.querySelector('#form-success-call').hidden = true;
   form.querySelectorAll('input, select, textarea').forEach(field => {
     const error = field.parentElement.querySelector('.error');
     const invalid = !field.checkValidity(); field.setAttribute('aria-invalid', String(invalid));
@@ -49,17 +49,17 @@ form?.addEventListener('submit', async event => {
     if (invalid) { if (valid) field.focus(); valid = false; }
   });
   const status = document.querySelector('#form-status');
-  if (!valid) { track('quote_form_validation_failed', { page: location.pathname }); status.textContent = 'Please correct the fields above.'; return; }
+  if (!valid) { track('quote_form_error', { page: location.pathname }); status.textContent = 'Please correct the fields above.'; return; }
   if (!business.quoteEndpoint) { status.textContent = 'This form is not connected yet. Please contact us through Bark using the link beside the form.'; return; }
-  const submissionId = String(++submissionCount);
-  const button = form.querySelector('button'); button.disabled = true; button.textContent = 'Sending…'; status.textContent = 'Sending your request…';
+  const submissionId = String(++submissionCount); submitting = true;
+  const button = form.querySelector('button'); const buttonContents = button.innerHTML; button.disabled = true; button.textContent = 'Sending…'; status.textContent = 'Sending your request…';
   try {
     const response = await fetch(business.quoteEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || 'Submission failed');
-    form.reset(); track('quote_form_submitted', { page: location.pathname }, submissionId); status.textContent = result.message;
-  } catch (error) { track('quote_form_submission_failed', { page: location.pathname }, submissionId); status.textContent = error.message || 'Your request could not be sent. Please call or email us.'; }
-  finally { button.disabled = false; button.textContent = 'Request a Free Quote ↗'; }
+    form.reset(); track('quote_form_submitted', { page: location.pathname }, submissionId); status.textContent = 'Thank you for reaching out. We’ve received your request and look forward to discussing your cleaning needs.'; document.querySelector('#form-success-call').hidden = false;
+  } catch (error) { track('quote_form_error', { page: location.pathname }, submissionId); status.textContent = error.message || 'Your request could not be sent. Please call or email us.'; }
+  finally { submitting = false; button.disabled = false; button.innerHTML = buttonContents; }
 });
 
 // No tracker or storage runs until an approved consent manager explicitly grants consent.
@@ -80,12 +80,12 @@ function initializeAnalytics() {
 window.oneStopAnalyticsConsent = granted => { analyticsConsent = granted === true; if (publicConfig.analyticsType === 'ga4' && publicConfig.analyticsId) window[`ga-disable-${publicConfig.analyticsId}`] = !analyticsConsent; if (analyticsConsent) initializeAnalytics(); else { try { sessionStorage.removeItem('osc_attribution'); } catch { /* Storage is optional. */ } } };
 document.addEventListener('click', event => {
   const link = event.target.closest('a'); if (!link) return; const href = link.getAttribute('href') || ''; const label = link.textContent.toLowerCase(); const context = { page: location.pathname, service: location.pathname.match(/^\/services\/(.+)$/)?.[1] };
-  if (href.startsWith('tel:')) track('phone_clicked', context);
+  if (href.startsWith('tel:')) track('phone_link_clicked', context);
   else if (href.startsWith('mailto:')) track('email_clicked', context);
-  else if (link.id === 'schedule-link' && publicConfig.schedulingUrl) track('scheduling_opened', context);
+  else if (link.id === 'booking-fallback' && publicConfig.schedulingUrl) track('scheduling_opened', context);
   else if (href.includes('bark.com')) track('review_source_clicked', context);
   else if (href.startsWith('/services/')) track('service_cta_clicked', { page: location.pathname, service: href.split('/').pop() });
-  else if (href === '/book-a-call' || href === '#consultation') track('consultation_cta_clicked', context);
+  else if (href === '/book-a-call' || href === '#consultation') track('booking_cta_clicked', context);
   else if ((href === '/contact' || href === '#contact') && /quote/i.test(label)) track('quote_cta_clicked', context);
 });
 form?.addEventListener('focusin', () => track('quote_form_started', { page: location.pathname }, 'form-start'), { once: true });

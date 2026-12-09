@@ -1,4 +1,4 @@
-export const EVENT_NAMES = Object.freeze(['quote_cta_clicked','consultation_cta_clicked','phone_clicked','email_clicked','quote_form_started','quote_form_validation_failed','quote_form_submitted','quote_form_submission_failed','scheduling_opened','consultation_booked','service_viewed','service_cta_clicked','review_source_clicked']);
+export const EVENT_NAMES = Object.freeze(['quote_cta_clicked','quote_form_error','booking_cta_clicked','phone_link_clicked','consultation_cta_clicked','phone_clicked','email_clicked','quote_form_started','quote_form_validation_failed','quote_form_submitted','quote_form_submission_failed','scheduling_opened','consultation_booked','service_viewed','service_cta_clicked','review_source_clicked']);
 const validServices = new Set(['residential-cleaning','commercial-cleaning','office-cleaning','restroom-cleaning']);
 const safePaths = new Set(['/','/about','/reviews','/contact','/book-a-call', ...[...validServices].map(service => `/services/${service}`)]);
 export function sanitizeAttribution(input = {}, approvedValues = {}) {
@@ -13,8 +13,8 @@ export function sanitizeAttribution(input = {}, approvedValues = {}) {
 }
 export function createTracker({ consent = () => false, send = () => {} } = {}) {
   const seen = new Set();
-  return (event, data = {}, id) => {
-    if (!consent() || !EVENT_NAMES.includes(event) || event === 'consultation_booked') return false;
+  return (event, data = {}, id, verified = false) => {
+    if (!consent() || !EVENT_NAMES.includes(event) || (event === 'consultation_booked' && !verified)) return false;
     if (id && seen.has(`${event}:${id}`)) return false;
     const safe = {}; if (safePaths.has(data.page)) safe.page = data.page; if (validServices.has(data.service)) safe.service = data.service;
     if (id) seen.add(`${event}:${id}`); send(event, safe); return true;
