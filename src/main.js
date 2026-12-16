@@ -18,7 +18,7 @@ if (serviceList && !serviceList.children.length) services.forEach((service, inde
   const number = document.createElement('span'); number.className = 'service-number'; number.textContent = `0${index + 1} / SERVICE`;
   const heading = document.createElement('h3'); heading.textContent = service.name;
   const description = document.createElement('p'); description.textContent = service.description;
-  const link = document.createElement('a'); link.className = 'arrow-link'; link.href = service.path; link.textContent = 'Explore this service ↗';
+  const link = document.createElement('a'); link.className = 'arrow-link'; link.href = service.path; link.textContent = 'Explore this service '; link.insertAdjacentHTML('beforeend', '<svg class="icon-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 12.5 12 4M5 4h7v7"/></svg>');
   body.append(number, heading, description, link); article.append(img, body); serviceList.append(article);
 });
 const reviewList = document.querySelector('#review-list');
